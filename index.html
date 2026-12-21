@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>吊顶算料计算器</title>
+<style>
+button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem;}
+body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));}
+:root{
+--bg:#f4f6f8; --card:#ffffff; --ink:#17222b; --muted:#5b6b76; --line:#d7dee3;
+--accent:#0f6f5c; --accent-ink:#ffffff; --accent-soft:#e3f2ee;
+--warn-bg:#fff6d9; --warn-ink:#7a5b00; --warn-line:#e8cf7a;
+--bad-bg:#fdecec; --bad-ink:#9c1f1f; --bad-line:#f0a3a3;
+--num:#0b4f42; --chip:#eef2f4;
+}
+@media (prefers-color-scheme: dark){
+:root{
+--bg:#12181d; --card:#1c252d; --ink:#e8eef2; --muted:#9fb0bc; --line:#33424e;
+--accent:#2fae8f; --accent-ink:#0c1714; --accent-soft:#173a32;
+--warn-bg:#3d3413; --warn-ink:#f2d67c; --warn-line:#8a742a;
+--bad-bg:#402020; --bad-ink:#f2a3a3; --bad-line:#8a3d3d;
+--num:#7fe3cb; --chip:#26313a;
+}
+}
+* { box-sizing: border-box;}
+body { margin:0; background:var(--bg); color:var(--ink);
+font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+font-size:16px; line-height:1.55;}
+main { max-width:860px; margin:0 auto; padding:18px 16px 48px;}
+h1 { font-size:21px; margin:2px 0 10px; letter-spacing:.01em;}
+h2 { font-size:17px; margin:26px 0 10px;}
+h3 { font-size:15px; margin:14px 0 6px;}
+.scope { background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn-ink);
+border-radius:10px; padding:9px 12px; font-size:13.5px; line-height:1.55;}
+.scope strong { font-weight:700;}
+.toolbar { margin:16px 0 6px;}
+.toolbar .addroom { width:100%; font-size:16px;}
+.examples { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px;}
+.examples .ex-label { width:100%; font-size:12.5px; color:var(--muted); margin-bottom:-2px;}
+.examples button { font-size:14px; padding:7px 13px; min-height:40px; background:var(--card);}
+button { font:inherit; border-radius:10px; border:1px solid var(--line);
+background:var(--card); color:var(--ink); padding:8px 14px; cursor:pointer; min-height:44px;}
+button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700;}
+button.danger { color:var(--bad-ink); border-color:var(--bad-line);}
+button:active { transform:translateY(1px);}
+.room { background:var(--card); border:1px solid var(--line); border-radius:14px;
+padding:14px; margin:12px 0; box-shadow:0 1px 3px rgba(20,30,40,.05);}
+.room-head { display:flex; align-items:center; gap:8px; margin-bottom:12px;}
+.room-head .rname { flex:1; min-width:0; font-weight:700; font-size:17px; background:var(--bg);
+border-color:transparent; padding:8px 11px; min-height:44px;}
+.room-head .del { flex:none; font-size:14px; padding:6px 12px; min-height:40px;}
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 10px;}
+.grid.full { grid-column:1 / -1;}
+label { display:block; font-size:12.5px; color:var(--muted); margin-bottom:5px;}
+input, select { width:100%; font:inherit; font-size:17px; padding:9px 11px;
+border:1px solid var(--line); border-radius:9px; background:var(--card); color:var(--ink); min-height:46px;}
+input:focus, select:focus { border-color:var(--accent); outline:none; box-shadow:0 0 0 3px var(--accent-soft);}
+input.small { font-size:16px;}
+.room .hint { color:var(--bad-ink); font-size:14px; margin-top:10px; display:none;}
+.room-stats { margin-top:12px; background:var(--chip); border-radius:10px; padding:9px 12px;}
+.room-meta { font-size:14px; color:var(--muted); line-height:1.6;}
+.room-meta b { color:var(--num); font-size:15px; font-weight:700;}
+.room-stats .panels { border-top:1px dashed var(--line); margin-top:7px; padding-top:7px;}
+.warnline { background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn-ink);
+border-radius:8px; padding:7px 10px; font-size:14px; margin-top:10px;}
+.badline { background:var(--bad-bg); border:1px solid var(--bad-line); color:var(--bad-ink);
+border-radius:10px; padding:10px 12px; font-size:14.5px; margin-top:12px; font-weight:700;}
+.okline { background:var(--accent-soft); border-radius:10px; padding:10px 12px; font-size:14.5px; margin-top:12px; line-height:1.6;}
+.res-list { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden;
+box-shadow:0 1px 3px rgba(20,30,40,.05);}
+.res-head { display:none;}
+.res-row { display:grid; grid-template-columns:auto 1fr auto; column-gap:10px; align-items:baseline;
+grid-template-areas:"name spec suggest" "theory theory suggest" "remark remark remark";
+padding:11px 14px; border-bottom:1px solid var(--line);}
+.res-row:last-child { border-bottom:none;}
+.r-name { grid-area:name; font-weight:700; font-size:16px; white-space:nowrap;}
+.r-spec { grid-area:spec; color:var(--muted); font-size:13px; white-space:nowrap;}
+.r-theory { grid-area:theory; color:var(--muted); font-size:13.5px; margin-top:1px;}
+.r-suggest { grid-area:suggest; align-self:center; font-size:21px; font-weight:800; color:var(--num); white-space:nowrap;}
+.r-remark { grid-area:remark; color:var(--muted); font-size:13px; margin-top:1px;}
+@media (min-width:641px){
+.res-head { display:grid; grid-template-columns:1.1fr .7fr 1.5fr .85fr 1.3fr; column-gap:10px;
+padding:10px 14px; background:var(--chip); font-size:13px; color:var(--muted); font-weight:700;}
+.res-head .rh-num { text-align:right;}
+.res-row { grid-template-columns:1.1fr .7fr 1.5fr .85fr 1.3fr;
+grid-template-areas:"name spec theory suggest remark"; align-items:center;}
+.r-theory { text-align:right; margin-top:0;}
+.r-suggest { text-align:right; font-size:20px;}
+.r-remark { margin-top:0;}
+}
+.detail { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:10px 0;}
+.detail ul { margin:6px 0; padding-left:20px;}
+.detail li { margin:3px 0;}
+.mono { font-variant-numeric:tabular-nums;}
+.checklist { list-style:none; padding-left:0; margin:6px 0;}
+.checklist li { padding:5px 0 5px 26px; position:relative; border-bottom:1px dashed var(--line);}
+.checklist li:last-child { border-bottom:none;}
+.checklist li::before { content:"✓"; position:absolute; left:2px; color:var(--accent); font-weight:800;}
+.empty { color:var(--muted); padding:16px 4px;}
+.detail-toggle { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px;
+text-align:left; margin:16px 0 10px; padding:16px; border-radius:14px; min-height:64px;
+background:var(--accent-soft); border:2px solid var(--accent);
+box-shadow:0 2px 6px rgba(20,30,40,.10);}
+.detail-toggle .dt-main { font-size:18px; font-weight:800; line-height:1.4;}
+.detail-toggle .dt-sub { display:block; font-size:13.5px; font-weight:400; color:var(--muted); margin-top:3px;}
+.detail-toggle .dt-arrow { background:var(--accent); color:var(--accent-ink); font-size:16px; font-weight:800;
+white-space:nowrap; flex:none; padding:10px 18px; border-radius:10px; min-height:48px;
+display:inline-flex; align-items:center;}
+.copybar { margin-top:16px;}
+.copybar button { width:100%; font-size:17px; padding:13px; border-radius:12px;}
+.toast { display:none; text-align:center; color:var(--accent); font-weight:700; margin-top:8px;}
+.photobar { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:14px 0 4px;
+box-shadow:0 1px 3px rgba(20,30,40,.05);}
+.photobar-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.photobar-title { font-weight:700; font-size:16px; flex:1;}
+.uploadbtn { display:inline-flex; align-items:center; justify-content:center; border-radius:9px; border:1px solid var(--accent);
+background:var(--accent); color:var(--accent-ink); padding:7px 14px; cursor:pointer; min-height:42px; font-weight:700; font-size:15px;}
+.photo-note { color:var(--muted); font-size:12.5px; margin-top:8px; line-height:1.55;}
+.photo-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px; margin-top:10px;}
+.photo-grid:empty { display:none;}
+.photo-card { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--bg);}
+.photo-card img { display:block; width:100%; height:150px; object-fit:cover; cursor:zoom-in; background:var(--chip);}
+.photo-card .cap { display:flex; gap:6px; padding:6px; align-items:center;}
+.photo-card .cap input { flex:1; min-width:0; font-size:14px; padding:6px 8px; min-height:38px;}
+.photo-card .cap button { padding:6px 10px; min-height:38px; font-size:14px;}
+.lightbox { display:none; position:fixed; inset:0; z-index:50; background:rgba(10,14,17,.92);
+align-items:center; justify-content:center; flex-direction:column; padding:16px 16px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));}
+.lightbox.open { display:flex;}
+.lightbox img { max-width:100%; max-height:82vh; object-fit:contain; border-radius:8px;}
+.lightbox .lb-cap { color:#e8eef2; font-size:16px; margin-top:12px; text-align:center;}
+.lightbox .lb-close { margin-top:12px; background:#ffffff; color:#17222b; border:none; font-weight:700; padding:10px 26px;}
+@media (max-width:520px){ main{ padding:14px 12px 44px;} .room{ padding:12px;} .r-suggest{ font-size:19px;} }
+</style>
+</head>
+<body>
+<main>
+<h1>吊顶算料计算器</h1>
+<div class="scope">
+<strong>适用范围：只算规整矩形房间。</strong>
+异形 / 带凹口的房间，请先拆成几个矩形分区分别填写；拿不准的把草图发给 Muse 算。
+<strong>不要拿这个结果直接下异形单。</strong>
+</div>
+
+<div class="photobar">
+<div class="photobar-head">
+<span class="photobar-title">量尺照片对照</span>
+<label class="uploadbtn" for="photoInput">＋ 添加量尺照片</label>
+<input type="file" id="photoInput" accept="image/*" multiple hidden>
+</div>
+<div class="photo-note">量完尺把照片放这里，照着图往下面填数；点照片可放大看清手写尺寸。照片只在本次打开期间显示，不保存、不上传，关掉页面就没了。</div>
+<div class="photo-grid" id="photoGrid"></div>
+</div>
+
+<div class="toolbar">
+<button type="button" id="btnAdd" class="primary addroom">＋ 添加房间</button>
+<div class="examples">
+<span class="ex-label">载入示例</span>
+<button type="button" id="btnEx1">厨房＋双卫</button>
+<button type="button" id="btnEx2">厨房＋卫生间</button>
+</div>
+</div>
+
+<div id="rooms"></div>
+
+<h2>算料结果</h2>
+<div id="mainOut"></div>
+<div id="abWarn"></div>
+
+<button type="button" class="detail-toggle" id="btnDetail" aria-expanded="false"><span class="dt-main">查看明细<span class="dt-sub">切割单 · 排料过程（算料 / 师傅看）</span></span><span class="dt-arrow" id="dtArrow">展开 ▾</span></button>
+<div id="detailWrap" hidden>
+<div id="detailOut"></div>
+</div>
+
+<div class="copybar">
+<button type="button" class="primary" id="btnCopy">复制算料单（发给师傅 / 市场）</button>
+<div class="toast" id="toast">已复制 ✓</div>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="照片大图">
+<img id="lbImg" alt="量尺照片大图">
+<div class="lb-cap" id="lbCap"></div>
+<button type="button" class="lb-close" id="lbClose">关闭</button>
+</div>
+</main>
+
+<script>
+"use strict";
+var EPS = 1e-9;
+var roomsEl = document.getElementById('rooms');
+var mainOut = document.getElementById('mainOut');
+var detailOut = document.getElementById('detailOut');
+var abWarn = document.getElementById('abWarn');
+var roomSeq = 0;
+var lastText = '';
+
+function ceilEps(x){ return Math.ceil(x - EPS);}
+function ceilHalf(x){ return Math.ceil(x * 2 - EPS) / 2;}
+// 收边容差：尺寸只比整张/半张多出 20mm 以内时，两边收边条的宽度能吃掉，按下整张/半张算，不多算半张
+// 例：短边 1520 只比 5 张整宽（1500）多 20mm → 按 5 张宽算，不按 5.5 张
+function ceilHalfTrim(dim, size){
+var steps = Math.ceil(dim / (size / 2) - EPS);
+if (steps > 1 && dim - (steps - 1) * (size / 2) <= 20 + EPS) steps -= 1;
+return steps / 2;
+}
+// 副骨排数用的有效短边：短边只超出整张板宽（300 的整倍数）20mm 以内时，收边条吃掉这点超出，
+// 排数按减去收边后的有效宽度算（如 1520 按 1500 算）；板子少一排，副骨也相应少一排
+function effShortForSub(short){
+var rem = short % 300;
+if (rem > 0 && rem <= 20 + EPS) return short - rem;
+return short;
+}
+function fmt(n){ return (Math.round(n * 10) / 10).toString().replace(/\.0$/, '');}
+// 板子张数只显示整数或半张（如 20、21.5），不显示 20.3、20.25 这类小数：格式化时四舍五入到最近的半张；
+// 每间房的 A 法张数先取到半张再累加合计，板子面积也按取整后的张数算，各处显示互相对得上
+function fmtHalf(n){ return fmt(Math.round(n * 2) / 2);}
+function fmt2(n){ return (Math.round(n * 100) / 100).toString();}
+function pct(n){ return (Math.round(n * 10) / 10).toFixed(1);}
+
+function makeRoom(data){
+roomSeq++;
+var d = data || {};
+var div = document.createElement('div');
+div.className = 'room';
+div.innerHTML =
+'<div class="room-head">' +
+'<input class="rname" type="text" value="' + (d.name || ('房间' + roomSeq)) + '" aria-label="房间名">' +
+'<button type="button" class="danger del">删除</button>' +
+'</div>' +
+'<div class="grid">' +
+'<div><label>长 (mm)</label><input class="len" type="number" inputmode="numeric" min="0" placeholder="如 2400" value="' + (d.len || '') + '"></div>' +
+'<div><label>宽 (mm)</label><input class="wid" type="number" inputmode="numeric" min="0" placeholder="如 1800" value="' + (d.wid || '') + '"></div>' +
+'</div>' +
+'<div class="room-stats"><div class="room-meta sides">—</div><div class="room-meta panels">—</div></div>' +
+'<div class="hint">请填写有效的长和宽（都要大于 0），这一间先不计入结果。</div>' +
+'<div class="roomwarn"></div>';
+div.querySelectorAll('input, select').forEach(function(el){
+el.addEventListener('input', recalc);
+el.addEventListener('change', recalc);
+});
+div.querySelector('.del').addEventListener('click', function(){
+div.remove(); recalc();
+});
+roomsEl.appendChild(div);
+return div;
+}
+
+function readRooms(){
+var out = [];
+roomsEl.querySelectorAll('.room').forEach(function(div){
+var len = parseFloat(div.querySelector('.len').value);
+var wid = parseFloat(div.querySelector('.wid').value);
+var valid =!isNaN(len) &&!isNaN(wid) && len > 0 && wid > 0;
+div.querySelector('.hint').style.display = valid? 'none': 'block';
+div.querySelector('.room-stats').style.display = valid? '': 'none';
+var r = {
+el: div,
+name: div.querySelector('.rname').value.trim() || '未命名',
+valid: valid
+};
+if (valid){
+r.long = Math.max(len, wid);
+r.short = Math.min(len, wid);
+r.area = len * wid / 1000000;
+div.querySelector('.sides').innerHTML =
+'长边 <b>' + r.long + '</b> · 短边 <b>' + r.short + '</b> · 面积 <b>' + fmt2(r.area) + ' ㎡</b>';
+} else {
+div.querySelector('.sides').textContent = '—';
+div.querySelector('.panels').textContent = '—';
+}
+out.push(r);
+});
+return out;
+}
+
+/* ---------- 主龙骨跨间统筹排料（FFD） ---------- */
+function packMainKeel(runs){
+// runs: [{room, idx, len}]
+var bins = []; // {pieces:[{label,len,runKey,part,parts}], remaining}
+var pool = [];
+runs.forEach(function(run, ri){
+run.key = 'run' + ri;
+if (run.len <= 3000){
+pool.push({ len: run.len, room: run.room, idx: run.idx, runKey: run.key, part: 1, parts: 1});
+} else {
+var parts = Math.ceil(run.len / 3000);
+var rest = run.len;
+for (var p = 1; p <= parts; p++){
+var pieceLen = Math.min(3000, rest);
+rest -= pieceLen;
+if (pieceLen === 3000 && p < parts){
+bins.push({ pieces: [{ len: 3000, room: run.room, idx: run.idx, runKey: run.key, part: p, parts: parts}], remaining: 0, fixed: true});
+} else {
+pool.push({ len: pieceLen, room: run.room, idx: run.idx, runKey: run.key, part: p, parts: parts});
+}
+}
+run.parts = parts;
+}
+});
+pool.sort(function(a, b){ return b.len - a.len;});
+pool.forEach(function(pc){
+var placed = false;
+for (var i = 0; i < bins.length; i++){
+if (!bins[i].fixed && bins[i].remaining >= pc.len - EPS){
+bins[i].pieces.push(pc);
+bins[i].remaining -= pc.len;
+placed = true; break;
+}
+}
+if (!placed) bins.push({ pieces: [pc], remaining: 3000 - pc.len, fixed: false});
+});
+return bins;
+}
+
+function gradeLeftovers(amounts){
+var stock = [], scrap = [];
+amounts.forEach(function(a){ if (a > 0){ (a >= 700? stock: scrap).push(a);}});
+return { stock: stock, scrap: scrap};
+}
+function sumArr(a){ return a.reduce(function(s, x){ return s + x;}, 0);}
+
+/* ---------- 副龙骨排料 ---------- */
+function calcSubKeel(roomsData){
+var pool = []; // 基础剩料池：只由 ≤3000 的整排开支余料构成
+var finalLeft = []; // 补段阶段新开支的余料，只在最后分级，不回池喂后面的补段
+var stocks = 0;
+var records = []; // 全部补段记录
+var totalRowLen = 0;
+var totalRows = 0;
+
+function takeFromPool(need){
+// 最合适：池中 >= need 的最小一段
+var best = -1;
+for (var i = 0; i < pool.length; i++){
+if (pool[i] >= need - EPS && (best < 0 || pool[i] < pool[best])) best = i;
+}
+if (best < 0) return false;
+var left = pool[best] - need;
+pool.splice(best, 1);
+if (left > 0) pool.push(left);
+return true;
+}
+function takeTwoFromPool(need){
+var bi = -1, bj = -1, bestWaste = Infinity;
+for (var i = 0; i < pool.length; i++){
+for (var j = i + 1; j < pool.length; j++){
+var s = pool[i] + pool[j];
+if (s >= need - EPS && s - need < bestWaste){ bestWaste = s - need; bi = i; bj = j;}
+}
+}
+if (bi < 0) return false;
+var left2 = pool[bi] + pool[bj] - need;
+pool.splice(bj, 1); pool.splice(bi, 1);
+if (left2 > 0) pool.push(left2);
+return true;
+}
+
+// 第一阶段：逐排开基础支，收集全部补段
+roomsData.forEach(function(r){
+for (var i = 1; i <= r.subRows; i++){
+totalRows++;
+totalRowLen += r.long;
+var L = r.long;
+if (L <= 3000){
+stocks++;
+var left = 3000 - L;
+if (left > 0) pool.push(left);
+} else {
+stocks += Math.floor(L / 3000);
+var bu = L % 3000;
+if (bu > 0) records.push({ label: r.name + ' 第' + i + '排', len: bu, source: ''});
+}
+}
+});
+// 第二阶段：补段统一优先吃基础剩料池（单段裁切；1.5–2 米可两段拼接）
+records.forEach(function(rec){
+if (takeFromPool(rec.len)){ rec.source = '用剩料池裁切'; return;}
+if (rec.len >= 1500 && rec.len <= 2000 && takeTwoFromPool(rec.len)){ rec.source = '用两段剩料拼接';}
+});
+// 第三阶段：剩余补段按 3 米一支装箱排料——几段补段总长不超过 3000 就共用一支新料
+// （不止两两配对：如 1000×3 正好共用一支；大段装不下别的段时自然独占一支）
+var pending = records.filter(function(rec){ return !rec.source;});
+pending.sort(function(a, b){ return b.len - a.len;});
+var shareBins = []; // {pieces:[rec], remaining}
+pending.forEach(function(rec){
+var placed = false;
+for (var i = 0; i < shareBins.length; i++){
+if (shareBins[i].remaining >= rec.len - EPS){
+shareBins[i].pieces.push(rec);
+shareBins[i].remaining -= rec.len;
+placed = true; break;
+}
+}
+if (!placed) shareBins.push({ pieces: [rec], remaining: 3000 - rec.len});
+});
+shareBins.forEach(function(bin){
+stocks++;
+if (bin.remaining > 0) finalLeft.push(bin.remaining);
+bin.pieces.forEach(function(rec){
+if (bin.pieces.length === 1){
+rec.source = rec.len >= 1500? '开一支整支拼接': '单独开一支新料（无可共用的补段）';
+} else {
+var others = bin.pieces.filter(function(p){ return p !== rec;}).map(function(p){ return p.label;}).join('、');
+rec.source = '与' + others + '共用一支新料';
+}
+});
+});
+return { stocks: stocks, records: records, pool: pool.concat(finalLeft), totalRowLen: totalRowLen, totalRows: totalRows};
+}
+
+function recalc(){
+var rooms = readRooms();
+var valid = rooms.filter(function(r){ return r.valid;});
+rooms.forEach(function(r){ r.el.querySelector('.roomwarn').innerHTML = '';});
+if (!valid.length){
+mainOut.innerHTML = '<div class="empty">还没有有效的房间尺寸。填好任意一间的长和宽，这里就会出算料结果。</div>';
+detailOut.innerHTML = '';
+abWarn.innerHTML = '';
+lastText = '';
+return;
+}
+
+/* 逐间基础量 */
+var totalA = 0, totalB = 0;
+valid.forEach(function(r){
+// 铝扣板 A 法（带收边容差：只超出整张/半张 20mm 以内按整张/半张算，见 ceilHalfTrim）
+var rowsRaw = ceilHalf(r.short / 300);
+var perRaw = ceilHalf(r.long / 600);
+var rowsA = ceilHalfTrim(r.short, 300);
+var perRow = ceilHalfTrim(r.long, 600);
+r.rowsA = rowsA;
+r.perRowA = perRow;
+r.trimShort = rowsA < rowsRaw - EPS;
+r.trimLong = perRow < perRaw - EPS;
+r.aVal = rowsA * perRow;
+// 张数统一按整数或半张显示：A 法宽、长都是半张的倍数，相乘会出 20.25 这种四分之一张，
+// 界面和算料单里一律取到最近的半张（如 20、21.5），板子面积也按这个显示张数算，保证对得上
+r.aDisp = Math.round(r.aVal * 2) / 2;
+totalA += r.aDisp;
+// 本间实际使用板子：数量按 A 法（对裁法），板子面积 = 显示张数 × 0.18㎡（300×600 一张 0.18㎡）
+r.panelArea = r.aDisp * 0.18;
+r.el.querySelector('.panels').innerHTML = '板子 <b>' + fmtHalf(r.aDisp) + ' 张</b> · 板子面积 <b>' + fmt2(r.panelArea) + ' ㎡</b>';
+// B 法（面积法）：总面积 ÷ 单张板子面积（300×600 一张 0.18㎡），不另加损耗率
+// 用 mm² ÷ 180000 计算，避免浮点进位错误
+r.bVal = ceilEps((r.long * r.short) / 180000);
+totalB += r.bVal;
+// 副龙骨排数先算，主骨每道下料长要用
+// 排数口径：有效短边÷300，恰好整除减 1（2100÷300=7→6 排），带小数向下取整（4.5→4 排）；等价于 ⌈商−ε⌉−1
+// 有效短边带收边容差：只超出整张板宽 20mm 以内按整倍数算（1520 按 1500，排数 5−1=4 排），挂件、主骨下料长随排数重算
+r.effShort = effShortForSub(r.short);
+r.subTrim = r.effShort < r.short;
+r.subRows = Math.ceil(r.effShort / 300 - 1e-6) - 1;
+if (r.subRows < 0) r.subRows = 0;
+// 主龙骨道数：两端各留 200，间距不超过 1600 → ⌈(长边−400)÷1600⌉+1
+r.mainCount = ceilEps((r.long - 400) / 1600) + 1;
+if (r.mainCount < 2) r.mainCount = 2;
+// 特例：长边 2 米以内（≤2000）的房间要装电器（浴霸 / 凉霸等），主龙骨固定 2 道，不按间距公式上 3 道
+r.mainTwo = r.long <= 2000;
+if (r.mainTwo) r.mainCount = 2;
+// 主骨每道下料长：按副骨排数×300 取模块长，不到墙（如短边 1750 取 1500，2400 取 2100；短边 1520 排数按有效宽 1500 算成 4 排，下料长取 1200）
+// 注意：这是下料长度，不是跨度；跨度仍是短边实测，道数口径不变
+r.mainLen = r.subRows > 0? r.subRows * 300: r.short;
+r.spacing = r.long > 400? (r.long - 400) / (r.mainCount - 1): r.long;
+// 挂件
+r.hangers = r.mainCount * r.subRows;
+// 边条
+r.perimeter = 2 * (r.long + r.short);
+r.edgeCount = ceilEps(r.perimeter / 3000);
+// 吊点
+var eff = r.mainLen - 600;
+r.pointsPerRun = eff <= 1300? 2: 3;
+r.points = r.pointsPerRun * r.mainCount;
+});
+totalA = ceilEps(totalA);
+var panelRaw = Math.max(totalA, totalB);
+// 电器位扣除：A/B 法都没扣浴霸、凉霸等电器的安装位置，整体板数按房间总数每 2 个房间扣 1 张
+// 例：一厨两卫共 3 个房间扣 1 张，一厨三卫共 4 个房间扣 2 张（向下取整）
+var roomCount = valid.length;
+var applianceDeduct = Math.floor(roomCount / 2);
+var panelSuggest = Math.max(0, panelRaw - applianceDeduct);
+var diffPct = Math.min(totalA, totalB) > 0? (Math.max(totalA, totalB) - Math.min(totalA, totalB)) / Math.min(totalA, totalB) * 100: 0;
+
+/* 主龙骨统筹排料 */
+var runs = [];
+valid.forEach(function(r){
+for (var i = 1; i <= r.mainCount; i++) runs.push({ room: r.name, idx: i, len: r.mainLen});
+});
+var bins = packMainKeel(runs);
+var mainStocks = bins.length;
+var mainUsed = sumArr(runs.map(function(x){ return x.len;}));
+var mainUtil = mainStocks? mainUsed / (mainStocks * 3000) * 100: 0;
+var mainLeft = gradeLeftovers(bins.map(function(b){ return b.remaining;}));
+
+/* 副龙骨 */
+var sub = calcSubKeel(valid);
+var subUtil = sub.stocks? sub.totalRowLen / (sub.stocks * 3000) * 100: 0;
+var subLeft = gradeLeftovers(sub.pool.slice());
+
+/* 汇总 */
+var totalHangers = sumArr(valid.map(function(r){ return r.hangers;}));
+var totalEdge = sumArr(valid.map(function(r){ return r.edgeCount;}));
+var totalPoints = sumArr(valid.map(function(r){ return r.points;}));
+var rodStocks = ceilEps(totalPoints * 0.3 / 3);
+// 膨胀螺丝 / 大吊备用：不整体多备，按房间数每间多备 1 个
+var screws = totalPoints + roomCount;
+var totalMainRuns = runs.length;
+var totalPerimeter = sumArr(valid.map(function(r){ return r.perimeter;}));
+
+/* ---------- 主表 ---------- */
+var panelRemark = (diffPct <= 10? '差值 ' + pct(diffPct) + '%': '差值 ' + pct(diffPct) + '%，超 10%，回查尺寸') + (applianceDeduct > 0? '；已扣电器位 ' + applianceDeduct + ' 张': '');
+var rowsHtml = [
+['铝扣板', '300×600', 'A法 ' + fmtHalf(totalA) + ' 张', fmtHalf(panelSuggest) + ' 张', panelRemark],
+['主龙骨', '3 米/根', totalMainRuns + ' 道（共 ' + fmt(mainUsed / 1000) + ' 米）', mainStocks + ' 根', '利用率 ' + pct(mainUtil) + '%'],
+['副龙骨', '3 米/根', sub.totalRows + ' 排（共 ' + fmt(sub.totalRowLen / 1000) + ' 米）', sub.stocks + ' 根', '利用率 ' + pct(subUtil) + '%'],
+['挂件', '—', totalHangers + ' 个', totalHangers + ' 个', '道数×排数'],
+['边条', '3 米/根', '总周长 ' + fmt(totalPerimeter / 1000) + ' 米', totalEdge + ' 根', '按间取整'],
+['丝杆', '3 米/根', totalPoints + ' 点 × 300mm', rodStocks + ' 根', '每点 300mm'],
+['膨胀螺丝 M8', 'M8', totalPoints + ' 个（按点数）', screws + ' 个', '每间多备 1'],
+['大吊 / 中吊件', '—', totalPoints + ' 个（按点数）', screws + ' 个', '每间多备 1']
+];
+var html = '<div class="res-list"><div class="res-head"><span>材料</span><span>规格</span><span class="rh-num">理论用量</span><span class="rh-num">建议下单量</span><span>备注</span></div>';
+rowsHtml.forEach(function(row){
+html += '<div class="res-row"><span class="r-name">' + row[0] + '</span><span class="r-spec">' + row[1] + '</span><span class="r-theory mono">' + row[2] + '</span><span class="r-suggest">' + row[3] + '</span><span class="r-remark">' + row[4] + '</span></div>';
+});
+html += '</div>';
+mainOut.innerHTML = html;
+
+if (diffPct > 10){
+abWarn.innerHTML = '<div class="badline">⚠ A 法与 B 法差值 ' + pct(diffPct) + '%，超 10%：先回查尺寸再下单。' + (applianceDeduct > 0? '（已扣电器位 ' + applianceDeduct + ' 张，暂示建议 ' + fmtHalf(panelSuggest) + ' 张）': '') + '</div>';
+} else {
+abWarn.innerHTML = '<div class="okline">A 法 ' + fmtHalf(totalA) + ' 张 · B 法 ' + totalB + ' 张，差值 ' + pct(diffPct) + '%，取大者 ' + fmtHalf(panelRaw) + ' 张' + (applianceDeduct > 0? '，扣电器位 ' + applianceDeduct + ' 张': '') + '，建议下单 <strong>' + fmtHalf(panelSuggest) + ' 张</strong>。</div>';
+}
+
+/* ---------- 明细 ---------- */
+var lines = []; // 纯文本版同步生成
+lines.push('');
+lines.push('材料 | 规格 | 理论用量 | 建议下单量 | 备注');
+rowsHtml.forEach(function(row){ lines.push(row.join(' | '));});
+lines.push('');
+lines.push('— 明细 —');
+
+var d = '';
+
+// 分区面积 + 板材双轨
+d += '<div class="detail"><h3>分区面积与铝扣板双轨核对</h3><ul>';
+lines.push('分区面积与铝扣板：');
+valid.forEach(function(r){
+var s = r.name + '：' + r.long + '×' + r.short + '，面积 ' + fmt2(r.area) + ' ㎡；A法 ' + fmtHalf(r.rowsA) + ' 张宽 × ' + fmtHalf(r.perRowA) + ' 张长 = ' + fmtHalf(r.aDisp) + ' 张，B法 面积 ' + fmt2(r.area) + ' ÷ 0.18 = ' + r.bVal + ' 张；实际使用板子 ' + fmtHalf(r.aDisp) + ' 张，板子面积 ' + fmt2(r.panelArea) + ' ㎡（板子数量×0.18）';
+if (r.trimShort) s += '；短边 ' + r.short + 'mm 比 ' + fmt(r.rowsA) + ' 张宽（' + fmt(r.rowsA * 300) + 'mm）只多 ' + fmt(r.short - r.rowsA * 300) + 'mm，收边条吃掉，按 ' + fmt(r.rowsA) + ' 张宽算，不多算半张';
+if (r.trimLong) s += '；长边 ' + r.long + 'mm 比 ' + fmt(r.perRowA) + ' 张长（' + fmt(r.perRowA * 600) + 'mm）只多 ' + fmt(r.long - r.perRowA * 600) + 'mm，收边条吃掉，按 ' + fmt(r.perRowA) + ' 张长算，不多算半张';
+d += '<li>' + s + '</li>'; lines.push(' ' + s);
+});
+var panelSumTxt = applianceDeduct > 0
+? '合计：A法 ' + fmtHalf(totalA) + ' 张、B法 ' + totalB + ' 张，取大者 ' + fmtHalf(panelRaw) + ' 张；电器位未在 A/B 法里扣除，按共 ' + roomCount + ' 个房间、每 2 个房间扣 1 张共扣 ' + applianceDeduct + ' 张，建议下单 ' + fmtHalf(panelSuggest) + ' 张。'
+: '合计：A法 ' + fmtHalf(totalA) + ' 张、B法 ' + totalB + ' 张，取大者 ' + fmtHalf(panelRaw) + ' 张；本次共 ' + roomCount + ' 个房间，不足 2 个，不扣电器位，建议下单 ' + fmtHalf(panelSuggest) + ' 张。';
+d += '</ul><p>' + panelSumTxt + '</p></div>';
+lines.push(' ' + panelSumTxt);
+
+// 主骨逐道 + 间距提示
+d += '<div class="detail"><h3>主龙骨逐道（沿短边走；跨度仍为短边实测，下料长按副骨排数×300 取模块长，不等于跨度）</h3><ul>';
+lines.push('主龙骨逐道：');
+valid.forEach(function(r){
+var s = r.name + '：' + r.mainCount + ' 道，跨度（短边）' + r.short + 'mm，下料长 ' + r.mainLen + 'mm（副骨 ' + r.subRows + ' 排 ×300 取模块长，不到墙），间距 ' + fmt(r.spacing) + 'mm';
+if (r.mainTwo) s += '；长边 2 米以内，要装电器，特例固定 2 道';
+d += '<li>' + s + '</li>'; lines.push(' ' + s);
+if (r.spacing > 1600){
+var warn = '提示：' + r.name + ' 间距 ' + fmt(r.spacing) + 'mm 超过 1600，核对一下尺寸或道数。';
+r.el.querySelector('.roomwarn').innerHTML = '<div class="warnline">' + warn + '</div>';
+}
+});
+d += '</ul></div>';
+
+// 主骨切割单
+d += '<div class="detail"><h3>主龙骨切割单（跨间统筹，共开 ' + mainStocks + ' 根，利用率 ' + pct(mainUtil) + '%）</h3><ul>';
+lines.push('主龙骨切割单（共 ' + mainStocks + ' 根，利用率 ' + pct(mainUtil) + '%）：');
+bins.forEach(function(b, bi){
+var parts = b.pieces.map(function(p){
+var t = p.room + ' 第' + p.idx + '道 ' + p.len + 'mm';
+if (p.parts > 1) t += '（该道共 ' + p.parts + ' 段，接头 ' + (p.parts - 1) + ' 处）';
+return t;
+}).join(' + ');
+var leftTxt = b.remaining > 0? '，余 ' + fmt(b.remaining) + 'mm（' + (b.remaining >= 700? '入库': '报废') + '）': '，无余料';
+var s = '第 ' + (bi + 1) + ' 支：' + parts + leftTxt;
+d += '<li>' + s + '</li>'; lines.push(' ' + s);
+});
+d += '</ul>';
+var mainLeftTxt = '剩料分级：≥700 入库 ' + (mainLeft.stock.length? mainLeft.stock.map(fmt).join('、') + 'mm（共 ' + mainLeft.stock.length + ' 段，不冲本单）': '无') +
+'；<700 报废 ' + (mainLeft.scrap.length? mainLeft.scrap.map(fmt).join('、') + 'mm': '无');
+d += '<p>' + mainLeftTxt + '</p></div>';
+lines.push(' ' + mainLeftTxt);
+
+// 副骨
+d += '<div class="detail"><h3>副龙骨（共开 ' + sub.stocks + ' 根，利用率 ' + pct(subUtil) + '%）</h3><ul>';
+lines.push('副龙骨（共 ' + sub.stocks + ' 根，利用率 ' + pct(subUtil) + '%）：');
+valid.forEach(function(r){
+var s = r.name + '：' + r.subRows + ' 排 × ' + r.long + 'mm' + (r.long > 3000? (r.long % 3000 === 0? '（每排开 ' + (r.long / 3000) + ' 支整支，无补段）': '（每排开整支 3000×' + Math.floor(r.long / 3000) + ' + 补段 ' + (r.long % 3000) + 'mm）'): '（每排开 1 支）');
+if (r.subTrim) s += '；短边 ' + r.short + 'mm 只超出整宽 ' + r.effShort + 'mm 共 ' + (r.short - r.effShort) + 'mm，收边吃掉，排数按有效宽 ' + r.effShort + ' 算（' + (r.effShort / 300) + '−1=' + r.subRows + ' 排），比按实测宽少 1 排';
+d += '<li>' + s + '</li>'; lines.push(' ' + s);
+});
+if (sub.records.length){
+d += '</ul><p>补段来源：</p><ul>';
+sub.records.forEach(function(rec){
+var s = rec.label + ' 补段 ' + rec.len + 'mm：' + rec.source;
+d += '<li>' + s + '</li>'; lines.push(' ' + s);
+});
+}
+var subLeftTxt = '剩料分级：≥700 入库 ' + (subLeft.stock.length? subLeft.stock.map(fmt).join('、') + 'mm（共 ' + subLeft.stock.length + ' 段，不冲本单）': '无') +
+'；<700 报废 ' + (subLeft.scrap.length? subLeft.scrap.map(fmt).join('、') + 'mm': '无');
+d += '</ul><p>' + subLeftTxt + '</p></div>';
+lines.push(' ' + subLeftTxt);
+
+// 挂件 + 边条 + 吊点
+d += '<div class="detail"><h3>挂件 · 边条 · 吊点</h3><ul>';
+lines.push('挂件/边条/吊点：');
+valid.forEach(function(r){
+var s1 = r.name + ' 挂件：' + r.mainCount + ' 道 × ' + r.subRows + ' 排 = ' + r.hangers + ' 个';
+var s2 = r.name + ' 边条：周长 ' + r.perimeter + 'mm → ' + r.edgeCount + ' 根';
+var s3 = r.name + ' 吊点：每道有效段 ' + (r.mainLen - 600) + 'mm 取 ' + r.pointsPerRun + ' 点 × ' + r.mainCount + ' 道 = ' + r.points + ' 点';
+d += '<li>' + s1 + '</li><li>' + s2 + '</li><li>' + s3 + '</li>';
+lines.push(' ' + s1); lines.push(' ' + s2); lines.push(' ' + s3);
+});
+var tail = '合计：挂件 ' + totalHangers + ' 个；边条 ' + totalEdge + ' 根；吊点 ' + totalPoints + ' 点；丝杆 ' + rodStocks + ' 根；膨胀螺丝 M8 ' + screws + ' 个；大吊/中吊件 ' + screws + ' 个（吊点数＋每间多备 1 个，共 ' + roomCount + ' 间多备 ' + roomCount + ' 个）。丝杆每点 300mm，挑高需重算。';
+d += '</ul><p>' + tail + '</p></div>';
+lines.push(' ' + tail);
+
+// 自检清单
+var naiveMain = ceilEps(mainUsed / 3000);
+var checks = [
+'主骨道数按 ⌈(长边−400)÷1600⌉+1 计算（两端各留 200，间距不超过 1600）；特例：长边 2 米以内（≤2000）要装电器，固定 2 道不上 3 道',
+'主骨改的是下料长度不是跨度：跨度仍按短边实测、道数口径不变；每道下料长按 副骨排数×300 取模块长、不到墙（1750 取 1500，2400 取 2100；1520 排数按有效宽算成 4 排，下料长取 1200；两段 1500 正好拼一支 3 米）',
+'主骨排料为跨间统筹 FFD，不是总长÷3（总长÷3 参考 ' + naiveMain + ' 根，实际统筹开 ' + mainStocks + ' 根）',
+'剩料按三档看：已用 / ≥700mm 回收入库（不冲本单）/ <700mm 报废',
+'副骨排数按 有效短边÷300：恰好整除减 1（2100÷300=7→6 排），带小数向下取整（4.5→4 排）',
+'副骨排数同样带收边容差：短边只超出整张板宽 20mm 以内，按减去收边后的有效宽算排数（如 1520 按 1500 算，5−1=4 排，比按实测宽少 1 排），挂件、主骨下料长随排数一起重算',
+'边条按每间周长单独向上取整再相加，不是总周长÷3',
+'挂件按每间 道数×排数 再相加',
+'吊点按有效段分档：≤1300 取 2 点、>1300 取 3 点',
+'膨胀螺丝 / 大吊按吊点数下单，备用不整体多备：每间多备 1 个（本次 ' + roomCount + ' 间共多备 ' + roomCount + ' 个）',
+'板材 A 法带收边容差：尺寸只比整张/半张多出 20mm 以内，收边条宽度吃掉，按整张/半张算不多算半张（如短边 1520 按 5 张宽，不按 5.5 张）',
+'板材 A/B 双轨差值 ' + pct(diffPct) + '%' + (diffPct <= 10? '（≤10%，取大者下单）': '（>10%，回查尺寸！）'),
+'板材总数扣电器位：A/B 法都没扣浴霸等电器的安装位置，每 2 个房间扣 1 张' + (applianceDeduct > 0? '（本次共 ' + roomCount + ' 个房间共扣 ' + applianceDeduct + ' 张，' + fmtHalf(panelRaw) + ' − ' + applianceDeduct + ' = ' + fmtHalf(panelSuggest) + ' 张）': '（本次共 ' + roomCount + ' 个房间，不足 2 个，不扣）')
+];
+d += '<div class="detail"><h3>自检清单</h3><ul class="checklist">';
+checks.forEach(function(c){ d += '<li>' + c + '</li>';});
+d += '</ul></div>';
+lines.push('自检清单：');
+checks.forEach(function(c){ lines.push(' ✓ ' + c);});
+
+detailOut.innerHTML = d;
+lastText = lines.join('\n');
+}
+
+/* ---------- 量尺照片对照（只在本次打开期间显示，不保存、不上传） ---------- */
+var photoGrid = document.getElementById('photoGrid');
+var photoInput = document.getElementById('photoInput');
+var lightbox = document.getElementById('lightbox');
+var lbImg = document.getElementById('lbImg');
+var lbCap = document.getElementById('lbCap');
+var photoSeq = 0;
+photoInput.addEventListener('change', function(){
+var files = Array.prototype.slice.call(photoInput.files || []);
+photoInput.value = '';
+files.forEach(function(file){
+if (!file.type || file.type.indexOf('image/') !== 0) return;
+photoSeq++;
+var url = URL.createObjectURL(file);
+var card = document.createElement('div');
+card.className = 'photo-card';
+var img = document.createElement('img');
+img.src = url;
+img.alt = '量尺照片 ' + photoSeq;
+var cap = document.createElement('div');
+cap.className = 'cap';
+var nameInp = document.createElement('input');
+nameInp.type = 'text';
+nameInp.placeholder = '哪间房（如 厨房）';
+nameInp.setAttribute('aria-label', '照片对应的房间');
+var delBtn = document.createElement('button');
+delBtn.type = 'button';
+delBtn.className = 'danger';
+delBtn.textContent = '删除';
+img.addEventListener('click', function(){
+lbImg.src = url;
+lbCap.textContent = nameInp.value.trim();
+lightbox.classList.add('open');
+});
+delBtn.addEventListener('click', function(){
+if (lbImg.src === url) lightbox.classList.remove('open');
+URL.revokeObjectURL(url);
+card.remove();
+});
+cap.appendChild(nameInp);
+cap.appendChild(delBtn);
+card.appendChild(img);
+card.appendChild(cap);
+photoGrid.appendChild(card);
+});
+});
+document.getElementById('lbClose').addEventListener('click', function(){ lightbox.classList.remove('open');});
+lightbox.addEventListener('click', function(e){ if (e.target === lightbox) lightbox.classList.remove('open');});
+
+/* 明细默认收起，点按钮才展开（销售不用看，算料 / 师傅点开看） */
+var detailWrap = document.getElementById('detailWrap');
+var btnDetail = document.getElementById('btnDetail');
+var dtArrow = document.getElementById('dtArrow');
+btnDetail.addEventListener('click', function(){
+var open = detailWrap.hidden;
+detailWrap.hidden = !open;
+btnDetail.setAttribute('aria-expanded', open? 'true': 'false');
+dtArrow.textContent = open? '收起 ▴': '展开 ▾';
+});
+
+document.getElementById('btnAdd').addEventListener('click', function(){ makeRoom(); recalc();});
+document.getElementById('btnEx1').addEventListener('click', function(){
+roomsEl.innerHTML = ''; roomSeq = 0;
+makeRoom({ name: '厨房', len: 2400, wid: 1800});
+makeRoom({ name: '卫生间A', len: 1800, wid: 1500});
+makeRoom({ name: '卫生间B', len: 1800, wid: 1500});
+recalc();
+});
+document.getElementById('btnEx2').addEventListener('click', function(){
+roomsEl.innerHTML = ''; roomSeq = 0;
+makeRoom({ name: '厨房', len: 2400, wid: 1800});
+makeRoom({ name: '卫生间', len: 1800, wid: 1500});
+recalc();
+});
+document.getElementById('btnCopy').addEventListener('click', function(){
+if (!lastText) return;
+var toast = document.getElementById('toast');
+function done(){ toast.style.display = 'block'; setTimeout(function(){ toast.style.display = 'none';}, 2000);}
+if (navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(lastText).then(done, function(){ fallback();});
+} else fallback();
+function fallback(){
+var ta = document.createElement('textarea');
+ta.value = lastText; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select();
+try { document.execCommand('copy'); done();} catch (e) {}
+document.body.removeChild(ta);
+}
+});
+
+// 初始：载入厨房＋双卫示例，方便直接核对
+makeRoom({ name: '厨房', len: 2400, wid: 1800});
+makeRoom({ name: '卫生间A', len: 1800, wid: 1500});
+makeRoom({ name: '卫生间B', len: 1800, wid: 1500});
+recalc();
+</script>
+</body>
+</html>
